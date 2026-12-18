@@ -124,6 +124,55 @@ func TestCA1_colaCorte1105(t *testing.T) {
 	}
 }
 
+// Regresión: un listado con “ahora” (wall clock) no debe dejar escaladas
+// persistidas que rompan un corte histórico (CA1 11:05).
+func TestColaAlCorte_wallClockNoEnvenenaCA1(t *testing.T) {
+	o := loadOracle(t)
+	corte, err := domain.ParseFechaHora(o.Criterios12.Corte)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]struct{}{
+		"PAC-101": {}, "PAC-102": {}, "PAC-103": {}, "PAC-104": {},
+	}
+	m := newMotor()
+	ctx := context.Background()
+	_, err = m.ProcesarHastaCorte(ctx, filterPacientes(loadEventos(t), ids), corte)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simula GET /cola sin ?corte= (reloj de pared, días después del kit).
+	wall := time.Date(2026, 12, 18, 19, 0, 0, 0, time.UTC)
+	if _, err := m.ColaAlCorte(ctx, wall); err != nil {
+		t.Fatal(err)
+	}
+	cola, err := m.ColaAlCorte(ctx, corte)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := o.Criterios12.ColaEsperada
+	if len(cola) != len(want) {
+		t.Fatalf("cola len=%d want %d: %+v", len(cola), len(want), cola)
+	}
+	for i := range want {
+		if cola[i].PacienteID != want[i].PacienteID ||
+			cola[i].CategoriaEfectiva != want[i].CategoriaEfectiva ||
+			cola[i].Escalada != want[i].Escalada {
+			t.Fatalf("[%d] got %+v want %+v", i, cola[i], want[i])
+		}
+	}
+	// Solo PAC-104 escalado a las 11:05.
+	for _, e := range cola {
+		if e.PacienteID == "PAC-104" {
+			if !e.Escalada || e.CategoriaEfectiva != 3 {
+				t.Fatalf("PAC-104: %+v", e)
+			}
+		} else if e.Escalada {
+			t.Fatalf("%s no debe estar escalado a las 11:05: %+v", e.PacienteID, e)
+		}
+	}
+}
+
 func TestCA2_escalamientoPAC104(t *testing.T) {
 	o := loadOracle(t)
 	corte, err := domain.ParseFechaHora(o.Criterios12.Corte)
@@ -316,11 +365,17 @@ func TestAuditYMetricas(t *testing.T) {
 	ts := time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
 	_, _ = m.ProcesarEvento(ctx, domain.Evento{EventID: "A1", PacienteID: "PAC-A", Tipo: domain.TipoLlegada, Timestamp: ts})
 	_, _ = m.ProcesarEvento(ctx, domain.Evento{EventID: "A2", PacienteID: "PAC-A", Tipo: domain.TipoTriage, Categoria: 4, Timestamp: ts})
-	// Forzar escalamiento a las 8:00+241min = past 240
+	// Persistencia de escalada/métricas ocurre al procesar hasta un corte (no al solo listar).
 	corte := ts.Add(241 * time.Minute)
-	_, err := m.ColaAlCorte(ctx, corte)
+	if _, err := m.ProcesarHastaCorte(ctx, nil, corte); err != nil {
+		t.Fatal(err)
+	}
+	cola, err := m.ColaAlCorte(ctx, corte)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(cola) != 1 || !cola[0].Escalada || cola[0].CategoriaEfectiva != 3 {
+		t.Fatalf("proyección cola: %+v", cola)
 	}
 	cambios, err := m.Audit.ListCambios(ctx, "PAC-A")
 	if err != nil {

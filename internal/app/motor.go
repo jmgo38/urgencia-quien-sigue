@@ -238,11 +238,11 @@ func (m *Motor) marcarPendienteBox(ctx context.Context, p *domain.Paciente, even
 	return nil
 }
 
-// ColaAlCorte materializa cola ordenada (R3) con escalamiento a la hora del corte (R4).
+// ColaAlCorte materializa cola ordenada (R3) con escalamiento proyectado al corte (R4).
+// No muta el store: la categoría efectiva y el flag escalada se recalculan respecto a `corte`
+// desde la categoría original + triage, para que un listado con wall-clock no envenene
+// consultas posteriores con otro corte (p. ej. CA1 a las 11:05).
 func (m *Motor) ColaAlCorte(ctx context.Context, corte time.Time) ([]domain.EntradaCola, error) {
-	if err := m.aplicarEscalamientos(ctx, corte); err != nil {
-		return nil, err
-	}
 	ps, err := m.Store.ListEnCola(ctx)
 	if err != nil {
 		return nil, err
@@ -252,12 +252,16 @@ func (m *Motor) ColaAlCorte(ctx context.Context, corte time.Time) ([]domain.Entr
 		if p.CategoriaOriginal == 0 && p.CategoriaEfectiva == 0 {
 			continue
 		}
+		cat := p.CategoriaOriginal
+		if cat == 0 {
+			cat = p.CategoriaEfectiva
+		}
+		eff, esc, motivo := domain.EvaluarEscalamiento(cat, false, p.TriageAt, corte)
 		espera := domain.EsperaMinutos(p.TriageAt, corte)
-		motivo := p.MotivoEscalada
 		out = append(out, domain.EntradaCola{
 			PacienteID:        p.ID,
-			CategoriaEfectiva: p.CategoriaEfectiva,
-			Escalada:          p.Escalada,
+			CategoriaEfectiva: eff,
+			Escalada:          esc,
 			Motivo:            motivo,
 			EsperaMinutos:     espera,
 			Estado:            p.Estado,
