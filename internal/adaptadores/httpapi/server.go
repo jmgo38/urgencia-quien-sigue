@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -24,6 +25,8 @@ func New(motor *app.Motor) *Server {
 	s.Mux.HandleFunc("GET /cola", s.getCola)
 	s.Mux.HandleFunc("GET /alertas", s.getAlertas)
 	s.Mux.HandleFunc("GET /estado", s.getEstado)
+	s.Mux.HandleFunc("GET /cambios", s.getCambios)
+	s.Mux.HandleFunc("GET /metrics", s.getMetrics)
 	s.Mux.HandleFunc("POST /asignar-box", s.postAsignarBox)
 	return s
 }
@@ -77,7 +80,6 @@ func (s *Server) postEventos(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body inválido"})
 		return
 	}
-	// Array o objeto único.
 	var muchos []eventoIn
 	if len(body) > 0 && body[0] == '[' {
 		if err := json.Unmarshal(body, &muchos); err != nil {
@@ -153,6 +155,36 @@ func (s *Server) getEstado(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) getCambios(w http.ResponseWriter, r *http.Request) {
+	pid := r.URL.Query().Get("paciente_id")
+	list, err := s.Motor.ListCambios(r.Context(), pid)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if list == nil {
+		list = []domain.CambioEstado{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"cambios": list})
+}
+
+// getMetrics exposición Prometheus text (scrape local / Grafana vía Prometheus).
+func (s *Server) getMetrics(w http.ResponseWriter, _ *http.Request) {
+	var reint, exced int64
+	if s.Motor.Metrics != nil {
+		snap := s.Motor.Metrics.Snapshot()
+		reint = snap.ReintentosAsignacion
+		exced = snap.TiemposExcedidos
+	}
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	_, _ = fmt.Fprintf(w, "# HELP urgencia_asignacion_reintentos_total Reintentos del conector de camas.\n")
+	_, _ = fmt.Fprintf(w, "# TYPE urgencia_asignacion_reintentos_total counter\n")
+	_, _ = fmt.Fprintf(w, "urgencia_asignacion_reintentos_total %d\n", reint)
+	_, _ = fmt.Fprintf(w, "# HELP urgencia_tiempos_excedidos_total Escalamiento por espera > 2× objetivo.\n")
+	_, _ = fmt.Fprintf(w, "# TYPE urgencia_tiempos_excedidos_total counter\n")
+	_, _ = fmt.Fprintf(w, "urgencia_tiempos_excedidos_total %d\n", exced)
 }
 
 func (s *Server) postAsignarBox(w http.ResponseWriter, r *http.Request) {

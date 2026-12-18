@@ -54,6 +54,6 @@ type Metrics interface {
 
 // MetricsSnapshot valores actuales de contadores.
 type MetricsSnapshot struct {
-	ReintentosAsignacion int64
-	TiemposExcedidos     int64
+	ReintentosAsignacion int64 `json:"reintentos_asignacion"`
+	TiemposExcedidos     int64 `json:"tiempos_excedidos"`
 }

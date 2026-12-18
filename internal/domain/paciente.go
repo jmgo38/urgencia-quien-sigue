@@ -17,13 +17,12 @@ type Paciente struct {
 
 // EntradaCola proyección ordenable para la cola de espera (R3).
 type EntradaCola struct {
-	PacienteID         string         `json:"paciente_id"`
-	CategoriaEfectiva  int            `json:"categoria_efectiva"`
-	Escalada           bool           `json:"escalada"`
-	Motivo             string         `json:"motivo,omitempty"`
-	EsperaDesdeTriage  time.Duration  `json:"espera_desde_triage"`
-	EsperaMinutos      int            `json:"espera_minutos"`
-	Estado             EstadoPaciente `json:"estado"`
+	PacienteID        string         `json:"paciente_id"`
+	CategoriaEfectiva int            `json:"categoria_efectiva"`
+	Escalada          bool           `json:"escalada"`
+	Motivo            string         `json:"motivo,omitempty"`
+	EsperaMinutos     int            `json:"espera_minutos"`
+	Estado            EstadoPaciente `json:"estado"`
 }
 
 // CambioEstado registro auditable de transición (suma si…).

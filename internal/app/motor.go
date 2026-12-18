@@ -259,7 +259,6 @@ func (m *Motor) ColaAlCorte(ctx context.Context, corte time.Time) ([]domain.Entr
 			CategoriaEfectiva: p.CategoriaEfectiva,
 			Escalada:          p.Escalada,
 			Motivo:            motivo,
-			EsperaDesdeTriage: time.Duration(espera) * time.Minute,
 			EsperaMinutos:     espera,
 			Estado:            p.Estado,
 		})
@@ -387,9 +386,10 @@ func claveIdem(pacienteID string) string {
 
 // EstadoSnapshot resumen para GET /estado.
 type EstadoSnapshot struct {
-	Cola     []domain.EntradaCola `json:"cola"`
-	Alertas  []domain.Alerta      `json:"alertas"`
-	Metricas ports.MetricsSnapshot `json:"metricas"`
+	Cola     []domain.EntradaCola      `json:"cola"`
+	Alertas  []domain.Alerta           `json:"alertas"`
+	Cambios  []domain.CambioEstado     `json:"cambios"`
+	Metricas ports.MetricsSnapshot     `json:"metricas"`
 }
 
 func (m *Motor) Estado(ctx context.Context, corte time.Time) (EstadoSnapshot, error) {
@@ -404,9 +404,24 @@ func (m *Motor) Estado(ctx context.Context, corte time.Time) (EstadoSnapshot, er
 			return EstadoSnapshot{}, err
 		}
 	}
+	var cambios []domain.CambioEstado
+	if m.Audit != nil {
+		cambios, err = m.Audit.ListCambios(ctx, "")
+		if err != nil {
+			return EstadoSnapshot{}, err
+		}
+	}
 	var met ports.MetricsSnapshot
 	if m.Metrics != nil {
 		met = m.Metrics.Snapshot()
 	}
-	return EstadoSnapshot{Cola: cola, Alertas: alertas, Metricas: met}, nil
+	return EstadoSnapshot{Cola: cola, Alertas: alertas, Cambios: cambios, Metricas: met}, nil
+}
+
+// ListCambios expone el audit log (filtro opcional por paciente).
+func (m *Motor) ListCambios(ctx context.Context, pacienteID string) ([]domain.CambioEstado, error) {
+	if m.Audit == nil {
+		return nil, nil
+	}
+	return m.Audit.ListCambios(ctx, pacienteID)
 }
