@@ -2,7 +2,16 @@
 
 Motor de cola, estados y alertas para un servicio de urgencia **ficticio** (desafío de entrevista). Datos 100 % inventados (`PAC-###`, `EV-####`).
 
-## Cómo probar (demo en 2 comandos)
+## Empezar
+
+```bash
+git clone https://github.com/jmgo38/urgencia-quien-sigue.git
+cd urgencia-quien-sigue
+```
+
+Requisitos: Go 1.22+, `curl` y `python3` (para `demo.sh`). Docker/Compose opcionales.
+
+### Tests y demo local
 
 ```bash
 go test ./...
@@ -15,34 +24,27 @@ Día completo offline (oráculo 12:00):
 go run ./cmd/cli -corte 2026-12-16T12:00
 ```
 
-## Docker
-
-Stack local: API, simulador de camas, Prometheus (scrape `api:8080/metrics`) y Grafana (dashboard mínimo).
+### Docker (API + camas + Prometheus + Grafana)
 
 ```bash
 docker compose up --build -d
-# API http://localhost:9080  |  camas :9081  |  Prometheus :9090  |  Grafana :3001 (admin/admin)
 curl -s http://localhost:9080/health
-curl -s http://localhost:9080/metrics
 ```
 
-Puertos host `9080`/`9081`/`9090`/`3001` (8080/8081/3000 suelen estar ocupados por otros stacks). Dentro de la red Compose siguen siendo `api:8080` y `camas-sim:8081` (Prometheus scrapea `api:8080/metrics`).
+| Servicio | URL |
+| --- | --- |
+| API | http://localhost:9080 |
+| Camas | http://localhost:9081 |
+| Prometheus | http://localhost:9090 |
+| Grafana | http://localhost:3001 (`admin` / `admin`) |
 
-Dashboard aprovisionado: **Urgencia — métricas** (reintentos de asignación + tiempos excedidos). Grafana solo visualiza; las métricas las emite la API.
+Dentro de la red Compose: `api:8080`, `camas-sim:8081` (Prometheus scrapea `api:8080/metrics`). Parar: `docker compose down`.
 
-Parar: `docker compose down`.
+Cola al corte CA1:
 
-## GitHub
-
-El módulo es `github.com/jmgo38/urgencia-quien-sigue`. CI en `.github/workflows/ci.yml` (`go vet`, `go test`, `govulncheck`).
-
-Para publicar (cuando el mantenedor lo pida):
-
-1. Crear el repo remoto en GitHub (nombre sugerido: `urgencia-quien-sigue`, visibilidad a criterio del candidato).
-2. `git remote add origin git@github.com:jmgo38/urgencia-quien-sigue.git`
-3. `git push -u origin main`
-
-Este checkout **no** incluye remote ni push hasta que se indique explícitamente.
+```bash
+curl -s 'http://localhost:9080/cola?corte=2026-12-16T11:05'
+```
 
 ## Docs
 
@@ -51,21 +53,10 @@ Este checkout **no** incluye remote ni push hasta que se indique explícitamente
 | [docs/problema.md](docs/problema.md) | Contexto y entregables |
 | [docs/reglas.md](docs/reglas.md) | R1–R7 y CA1–CA6 |
 | [docs/modelo-estados.md](docs/modelo-estados.md) | Estados, cola, escalamiento, alertas |
-| [docs/decisiones.md](docs/decisiones.md) | Stack Go, hexagonal, CI, nota prod (bus/store) |
+| [docs/decisiones.md](docs/decisiones.md) | Stack Go, hexagonal, CI, nota prod |
 | [data/](data/) | Kit: eventos, oráculos, contrato de camas |
 
-## Requisitos
-
-- Go 1.22+ (local)
-- Docker / Compose (opcional, para el stack de métricas)
-- `curl` y `python3` (solo para `./scripts/demo.sh`)
-
-## Servicios manuales (sin Docker)
-
-```bash
-go run ./cmd/camas-sim -addr :8081 -seed 42 -rapido
-go run ./cmd/api -addr :8080 -camas http://127.0.0.1:8081
-```
+## API (endpoints)
 
 | Método | Ruta | Uso |
 | --- | --- | --- |
@@ -78,13 +69,19 @@ go run ./cmd/api -addr :8080 -camas http://127.0.0.1:8081
 | GET | `/metrics` | Prometheus text |
 | POST | `/asignar-box` | Asignación vía conector (R5/R6) |
 
-Contadores: `urgencia_asignacion_reintentos_total`, `urgencia_tiempos_excedidos_total`.
+Sin Docker:
+
+```bash
+go run ./cmd/camas-sim -addr :9081 -seed 42 -rapido
+go run ./cmd/api -addr :9080 -camas http://127.0.0.1:9081
+```
 
 ## Diseño
 
 - Hexagonal ligera: dominio puro + puertos; adaptadores HTTP, memoria, camas, reloj.
 - Conector camas: timeout **3 s**, ≤**2** reintentos, backoff+jitter, clave de idempotencia. **Sin circuit breaker.**
 - Imagen Docker única con bins `api` y `camas-sim` (multi-stage).
+- CI: `.github/workflows/ci.yml` (`go vet`, `go test`, `govulncheck`).
 
 ## Uso de IA
 
@@ -102,7 +99,3 @@ internal/{domain,ports,app,adaptadores,observabilidad}/
 data/  docs/
 .github/workflows/ci.yml
 ```
-
-## CI
-
-GitHub Actions: `go vet`, `go test ./...`, `govulncheck`.
