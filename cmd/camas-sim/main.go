@@ -13,25 +13,41 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"os"
+	"strings"
 	"sync"
 	"time"
 )
 
 func main() {
-	addr := flag.String("addr", ":8081", "dirección de escucha")
+	addrFlag := flag.String("addr", "", "dirección de escucha (default :8081 o $PORT)")
 	seed := flag.Int64("seed", 42, "semilla reproducible")
 	rapido := flag.Bool("rapido", false, "modo rápido: esperas ÷ 10")
 	flag.Parse()
 
+	addr := listenAddr(*addrFlag, "8081")
 	sim := newSim(*seed, *rapido)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /asignar", sim.asignar)
 	mux.HandleFunc("GET /estado", sim.estado)
 
-	log.Printf("camas-sim escuchando en %s (seed=%d rapido=%v)", *addr, *seed, *rapido)
-	if err := http.ListenAndServe(*addr, mux); err != nil {
+	log.Printf("camas-sim escuchando en %s (seed=%d rapido=%v)", addr, *seed, *rapido)
+	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func listenAddr(flagVal, defaultPort string) string {
+	if flagVal != "" {
+		return flagVal
+	}
+	if p := os.Getenv("PORT"); p != "" {
+		if strings.HasPrefix(p, ":") {
+			return p
+		}
+		return ":" + p
+	}
+	return ":" + defaultPort
 }
 
 type sim struct {

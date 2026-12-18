@@ -1,4 +1,4 @@
-# Multi-stage: construye api y camas-sim en la misma imagen.
+# Multi-stage: misma imagen con bins api y camas-sim (Compose / Railway).
 FROM golang:1.22-alpine AS build
 WORKDIR /src
 RUN apk add --no-cache git ca-certificates
@@ -14,7 +14,9 @@ USER app
 WORKDIR /home/app
 COPY --from=build /out/api /usr/local/bin/api
 COPY --from=build /out/camas-sim /usr/local/bin/camas-sim
-EXPOSE 8080 8081
-# Por defecto arranca la API; compose sobrescribe el comando para camas-sim.
+# Railway inyecta PORT; los bins leen $PORT y $CAMAS_URL.
+ENV PORT=8080
+EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/api"]
-CMD ["-addr", ":8080", "-camas", "http://camas-sim:8081"]
+# Sin args: api usa $PORT y $CAMAS_URL (o defaults locales).
+CMD []

@@ -1,0 +1,13 @@
+# Config por defecto del servicio API en Railway.
+# El servicio camas-sim se crea aparte (mismo repo/imagen) con otro start command.
+# Ver deploy/railway.md
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/health"
+healthcheckTimeout = 60
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

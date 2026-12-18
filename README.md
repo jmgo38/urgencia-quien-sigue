@@ -46,6 +46,11 @@ Cola al corte CA1:
 curl -s 'http://localhost:9080/cola?corte=2026-12-16T11:05'
 ```
 
+### Railway
+
+Dos servicios (api + camas-sim) desde la misma imagen; ver [deploy/railway.md](deploy/railway.md).  
+Antes: `railway login` (el CLI debe estar autenticado; no hay tokens en el repo).
+
 ## Docs
 
 | Doc | Contenido |
