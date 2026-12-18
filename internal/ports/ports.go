@@ -9,19 +9,18 @@ import (
 
 // EventStore persiste eventos procesados (idempotencia por event_id) y estado.
 type EventStore interface {
-	// Seen retorna true si event_id ya fue procesado.
 	Seen(ctx context.Context, eventID string) (bool, error)
-	// MarkSeen marca event_id como procesado (idempotencia).
 	MarkSeen(ctx context.Context, eventID string) error
-	// GetPaciente obtiene el paciente o nil si no existe.
 	GetPaciente(ctx context.Context, pacienteID string) (*domain.Paciente, error)
 	SavePaciente(ctx context.Context, p *domain.Paciente) error
 	ListEnCola(ctx context.Context) ([]domain.Paciente, error)
+	ListPacientes(ctx context.Context) ([]domain.Paciente, error)
 }
 
-// Queue proyección de cola de espera ordenada (R3). Al corte se materializa desde EventStore.
-type Queue interface {
-	ColaAlCorte(ctx context.Context, corte time.Time) ([]domain.EntradaCola, error)
+// AuditLog registro append-only de cambios de estado.
+type AuditLog interface {
+	AppendCambio(ctx context.Context, c domain.CambioEstado) error
+	ListCambios(ctx context.Context, pacienteID string) ([]domain.CambioEstado, error)
 }
 
 // AsignacionBox resultado de una asignación exitosa.
@@ -31,8 +30,6 @@ type AsignacionBox struct {
 }
 
 // BedsClient conector al sistema de camas (R5/R6).
-// Contrato operativo: timeout 3s por intento, ≤2 reintentos, clave de idempotencia.
-// Sin circuit breaker: si camas cae horas, el paciente queda pendiente_de_box y en cola.
 type BedsClient interface {
 	Asignar(ctx context.Context, pacienteID, claveIdempotencia string) (AsignacionBox, error)
 }
@@ -46,4 +43,17 @@ type Clock interface {
 type Alerts interface {
 	Emit(ctx context.Context, a domain.Alerta) error
 	List(ctx context.Context) ([]domain.Alerta, error)
+}
+
+// Metrics contadores mínimos (OTel stubs).
+type Metrics interface {
+	AddReintentosAsignacion(n int64)
+	IncTiempoExcedido()
+	Snapshot() MetricsSnapshot
+}
+
+// MetricsSnapshot valores actuales de contadores.
+type MetricsSnapshot struct {
+	ReintentosAsignacion int64
+	TiemposExcedidos     int64
 }

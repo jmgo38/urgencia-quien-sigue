@@ -32,7 +32,7 @@ Health:
 curl -s http://127.0.0.1:8080/health
 ```
 
-Endpoints mínimos: `GET /health`, `POST /eventos`, `GET /cola`, `GET /alertas`.
+Endpoints: `GET /health`, `POST /eventos` (objeto o array), `POST /eventos/batch`, `GET /cola?corte=`, `GET /alertas`, `GET /estado?corte=`, `POST /asignar-box`.
 
 ## Tests
 
@@ -40,7 +40,7 @@ Endpoints mínimos: `GET /health`, `POST /eventos`, `GET /cola`, `GET /alertas`.
 go test ./...
 ```
 
-Las tablas CA1–CA6 están esqueletadas (`t.Skip`) hasta cablear oráculos de `data/ejemplos_aceptacion.json`.
+CA1–CA6 viven en `internal/app/ca_test.go` y leen oráculos de `data/ejemplos_aceptacion.json`.
 
 ## Diseño breve
 

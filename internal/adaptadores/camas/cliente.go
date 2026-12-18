@@ -26,7 +26,8 @@ const (
 type Cliente struct {
 	BaseURL    string
 	HTTPClient *http.Client
-	// Metrics opcional: conteo de reintentos (stubs).
+	Metrics    ports.Metrics
+	// Contadores locales (además de Metrics).
 	RetriesTotal int
 	RetriesOK    int
 	RetriesFail  int
@@ -59,6 +60,9 @@ func (c *Cliente) Asignar(ctx context.Context, pacienteID, claveIdempotencia str
 	for i := 0; i < intentos; i++ {
 		if i > 0 {
 			c.RetriesTotal++
+			if c.Metrics != nil {
+				c.Metrics.AddReintentosAsignacion(1)
+			}
 			if err := sleepBackoff(ctx, i); err != nil {
 				return ports.AsignacionBox{}, err
 			}

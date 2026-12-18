@@ -1,5 +1,10 @@
 package domain
 
+import (
+	"fmt"
+	"time"
+)
+
 // TiemposObjetivo minutos triage → inicio de atención por categoría (R2).
 // Fuente: data/tiempos_objetivo.json.
 var TiemposObjetivo = map[int]int{
@@ -18,4 +23,37 @@ func UmbralEscalamientoMinutos(categoria int) int {
 		return -1
 	}
 	return 2 * obj
+}
+
+// EsperaMinutos minutos enteros desde triage hasta now.
+func EsperaMinutos(triageAt, now time.Time) int {
+	if triageAt.IsZero() || now.Before(triageAt) {
+		return 0
+	}
+	return int(now.Sub(triageAt) / time.Minute)
+}
+
+// EvaluarEscalamiento aplica R4: una subida de categoría si espera > 2×objetivo (C3–C5).
+// Retorna (efectiva, escalada, motivo). Si yaEscalada, no vuelve a subir.
+func EvaluarEscalamiento(catOriginal int, yaEscalada bool, triageAt, now time.Time) (efectiva int, escalada bool, motivo string) {
+	efectiva = catOriginal
+	if yaEscalada {
+		// Ya subió una vez: efectiva es original-1.
+		if catOriginal >= 2 {
+			return catOriginal - 1, true, ""
+		}
+		return catOriginal, true, ""
+	}
+	umbral := UmbralEscalamientoMinutos(catOriginal)
+	if umbral < 0 {
+		return catOriginal, false, ""
+	}
+	espera := EsperaMinutos(triageAt, now)
+	if espera > umbral {
+		efectiva = catOriginal - 1
+		obj := TiemposObjetivo[catOriginal]
+		motivo = fmt.Sprintf("escalada de C%d a C%d: espera %d min > 2 x %d min", catOriginal, efectiva, espera, obj)
+		return efectiva, true, motivo
+	}
+	return catOriginal, false, ""
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/jmgo38/urgencia-quien-sigue/internal/adaptadores/memoria"
 	"github.com/jmgo38/urgencia-quien-sigue/internal/adaptadores/reloj"
 	"github.com/jmgo38/urgencia-quien-sigue/internal/app"
+	"github.com/jmgo38/urgencia-quien-sigue/internal/observabilidad"
 )
 
 func main() {
@@ -18,11 +19,17 @@ func main() {
 	flag.Parse()
 
 	store := memoria.NewStore()
+	metrics := observabilidad.NewMetrics()
+	beds := camas.NewCliente(*camasURL)
+	beds.Metrics = metrics
+
 	motor := &app.Motor{
-		Store:  store,
-		Beds:   camas.NewCliente(*camasURL),
-		Clock:  reloj.Sistema{},
-		Alerts: store,
+		Store:   store,
+		Beds:    beds,
+		Clock:   reloj.Sistema{},
+		Alerts:  store,
+		Audit:   store,
+		Metrics: metrics,
 	}
 
 	srv := httpapi.New(motor)
