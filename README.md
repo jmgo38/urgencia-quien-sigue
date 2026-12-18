@@ -21,12 +21,12 @@ Stack local: API, simulador de camas, Prometheus (scrape `api:8080/metrics`) y G
 
 ```bash
 docker compose up --build -d
-# API http://localhost:18080  |  camas :18081  |  Prometheus :19090  |  Grafana :13000 (admin/admin)
-curl -s http://localhost:18080/health
-curl -s http://localhost:18080/metrics
+# API http://localhost:9080  |  camas :9081  |  Prometheus :9090  |  Grafana :3001 (admin/admin)
+curl -s http://localhost:9080/health
+curl -s http://localhost:9080/metrics
 ```
 
-Puertos host `18xxx`/`13xxx`/`19xxx` evitan choques con otros stacks en `:8080`/`:8081`/`:3000`. Dentro de la red Compose siguen siendo `api:8080` y `camas-sim:8081` (Prometheus scrapea `api:8080/metrics`).
+Puertos host `9080`/`9081`/`9090`/`3001` (8080/8081/3000 suelen estar ocupados por otros stacks). Dentro de la red Compose siguen siendo `api:8080` y `camas-sim:8081` (Prometheus scrapea `api:8080/metrics`).
 
 Dashboard aprovisionado: **Urgencia — métricas** (reintentos de asignación + tiempos excedidos). Grafana solo visualiza; las métricas las emite la API.
 

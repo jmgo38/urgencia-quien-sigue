@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Demo CA1: levanta sim+API propios, carga PAC-101..104 y muestra la cola a las 11:05.
-# Puertos por defecto 18080/18081 para no chocar con instancias viejas en :8080.
+# Por defecto usa los mismos puertos host que docker-compose (9080/9081).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-API_ADDR="${API_ADDR:-:18080}"
-CAMAS_ADDR="${CAMAS_ADDR:-:18081}"
+API_ADDR="${API_ADDR:-:9080}"
+CAMAS_ADDR="${CAMAS_ADDR:-:9081}"
 API_URL="${API_URL:-http://127.0.0.1${API_ADDR}}"
 CAMAS_URL="${CAMAS_URL:-http://127.0.0.1${CAMAS_ADDR}}"
 
