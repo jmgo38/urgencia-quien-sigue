@@ -135,3 +135,9 @@ docs/               # problema, reglas, modelo, decisiones
 ```
 
 El dominio no importa `adaptadores`; solo al revés (regla hexagonal).
+
+---
+
+## 11. Nota producción (fuera de alcance del demo)
+
+El store en memoria basta para el desafío y la demo local. En producción el puerto `EventStore` / audit se sustituiría por un store durable (p. ej. Postgres o un event log) y la ingesta de eventos por un bus (Kafka/NATS/SQS) detrás del mismo puerto de aplicación, sin cambiar las reglas R1–R7. El conector de camas seguiría siendo un adaptador HTTP con timeout, reintentos e idempotencia; sin circuit breaker obligatorio en v1 (la defensa operativa sigue siendo `pendiente_de_box` + alerta + cola intacta).

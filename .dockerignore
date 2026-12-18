@@ -1,0 +1,14 @@
+.git
+.github
+**/*_test.go
+**/.DS_Store
+bin/
+dist/
+*.md
+!go.mod
+tmp/
+.idea/
+.vscode/
+deploy/grafana/data/
+*.out
+coverage.*

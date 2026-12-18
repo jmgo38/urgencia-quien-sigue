@@ -1,0 +1,64 @@
+# Puertos host 18xxx/13xxx/19xxx para no chocar con otros stacks locales en :8080/:8081/:3000.
+services:
+  camas-sim:
+    build: .
+    image: urgencia-quien-sigue:local
+    container_name: urgencia-camas
+    entrypoint: ["/usr/local/bin/camas-sim"]
+    command: ["-addr", ":8081", "-seed", "42", "-rapido"]
+    ports:
+      - "18081:8081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/estado"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    # Misma imagen que camas-sim (build solo allí) para evitar carrera de tag.
+    image: urgencia-quien-sigue:local
+    container_name: urgencia-api
+    entrypoint: ["/usr/local/bin/api"]
+    command: ["-addr", ":8080", "-camas", "http://camas-sim:8081"]
+    ports:
+      - "18080:8080"
+    depends_on:
+      camas-sim:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: urgencia-prometheus
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "19090:9090"
+    depends_on:
+      api:
+        condition: service_healthy
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: urgencia-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_DEFAULT_THEME: light
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "13000:3000"
+    depends_on:
+      - prometheus

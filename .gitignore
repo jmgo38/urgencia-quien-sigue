@@ -30,3 +30,8 @@ go.work.sum
 .env
 .env.*
 !.env.example
+
+# Docker / local runtime
+*.log
+tmp/
+deploy/grafana/data/
