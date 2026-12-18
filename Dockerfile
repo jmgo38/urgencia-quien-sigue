@@ -14,9 +14,14 @@ USER app
 WORKDIR /home/app
 COPY --from=build /out/api /usr/local/bin/api
 COPY --from=build /out/camas-sim /usr/local/bin/camas-sim
+COPY deploy/railway-start.sh /usr/local/bin/railway-start.sh
+USER root
+RUN chmod 755 /usr/local/bin/railway-start.sh
+USER app
 # Railway inyecta PORT; los bins leen $PORT y $CAMAS_URL.
 ENV PORT=8080
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/api"]
-# Sin args: api usa $PORT y $CAMAS_URL (o defaults locales).
+# Por defecto API; si RAILWAY_SERVICE_NAME contiene "camas", arranca camas-sim.
+# Compose sobrescribe ENTRYPOINT/CMD por servicio.
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/railway-start.sh"]
 CMD []

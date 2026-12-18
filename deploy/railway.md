@@ -2,10 +2,12 @@
 
 Se recomienda **dos servicios** con la **misma imagen** (Dockerfile del repo):
 
-| Servicio Railway | Start command | Variables |
+| Servicio Railway | Arranque | Variables |
 | --- | --- | --- |
-| `camas-sim` | `/usr/local/bin/camas-sim -rapido` | `PORT` (lo pone Railway) |
-| `api` | `/usr/local/bin/api` (default del Dockerfile) | `PORT`, `CAMAS_URL` → URL interna de camas |
+| `camas-sim` | `deploy/railway-start.sh` si el nombre contiene `camas` | `PORT` (lo pone Railway) |
+| `api` | mismo entrypoint → `/usr/local/bin/api` | `PORT`, `CAMAS_URL` → URL interna de camas |
+
+No hace falta start command custom si el servicio se llama `camas-sim` / `api`.
 
 La API escucha `$PORT` y llama a `$CAMAS_URL` (`POST /asignar`, `GET /estado`).
 
