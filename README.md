@@ -86,10 +86,6 @@ Contadores: `urgencia_asignacion_reintentos_total`, `urgencia_tiempos_excedidos_
 - Conector camas: timeout **3 s**, ≤**2** reintentos, backoff+jitter, clave de idempotencia. **Sin circuit breaker.**
 - Imagen Docker única con bins `api` y `camas-sim` (multi-stage).
 
-### Defensa: ¿camas caídas 2 h en un turno de noche?
-
-Sin circuit breaker. Tras timeout/reintentos el paciente queda en `pendiente_de_box`, se emite alerta de fallo y **sigue en la cola** (R6). La cola y el resto del turno no dependen de camas. Cuando camas vuelve, se puede reintentar con la misma clave idempotente.
-
 ## Uso de IA
 
 Se usó asistencia de IA (Cursor) para scaffolding hexagonal, conector/sim, cableado de CA, demo/CI/Docker y documentación, partiendo de `docs/` y `data/`. Las reglas R1–R7 y oráculos del kit son la fuente de verdad; la revisión humana valida el comportamiento.
