@@ -6,7 +6,7 @@ import (
 	"github.com/jmgo38/urgencia-quien-sigue/internal/ports"
 )
 
-// Metrics contadores in-process (stub OTel: listos para exportar).
+// Metrics contadores in-process expuestos como Prometheus text en GET /metrics.
 // Emite reintentos de asignación de box y tiempos excedidos / escalamientos.
 type Metrics struct {
 	mu         sync.Mutex

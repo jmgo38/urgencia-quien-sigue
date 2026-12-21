@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"sync"
 	"time"
 )
 
-// Logger stub de logs JSON estructurados (event_id, paciente_id, resultado, motivo).
-// OTel/Prometheus quedan como extensión posterior (docs/decisiones.md §5).
+// Logger logs JSON estructurados (event_id, paciente_id, resultado, motivo).
 type Logger struct {
+	mu  sync.Mutex
 	Out io.Writer
 }
 
@@ -33,5 +34,7 @@ func (l *Logger) Event(e EventLog) {
 	if e.TS.IsZero() {
 		e.TS = time.Now().UTC()
 	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	_ = json.NewEncoder(l.Out).Encode(e)
 }

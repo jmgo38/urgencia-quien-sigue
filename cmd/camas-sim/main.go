@@ -84,12 +84,15 @@ func (s *sim) asignar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Latencia 0–6s (÷10 en rápido).
+	// Latencia 0–6s (÷10 en rápido). rng solo bajo mutex.
+	s.mu.Lock()
 	maxMs := 6000
 	if s.rapido {
 		maxMs = 600
 	}
 	delay := time.Duration(s.rng.Intn(maxMs+1)) * time.Millisecond
+	s.mu.Unlock()
+
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
 	select {

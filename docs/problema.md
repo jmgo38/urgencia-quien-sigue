@@ -39,14 +39,14 @@ Los datos del kit son 100 % ficticios (códigos `PAC-###`, `EV-####`); no corres
 - Integración con camas o sistemas clínicos reales.
 - Autenticación / autorización.
 
-## Kit de datos (uploads)
+## Kit de datos
 
-Referencia bajo `/cursor/stores/self/uploads/`:
+Referencia en `data/` del repo:
 
 | Archivo | Rol |
 | --- | --- |
-| `/cursor/stores/self/uploads/eventos.jsonl` | 311 eventos (12 h); tipos: llegada, triage (categoría 1–5), inicio_atencion (box), alta, hospitalizacion; hay `event_id` repetidos y tres fuera de orden a propósito. |
-| `/cursor/stores/self/uploads/tiempos_objetivo.json` | Minutos máximos triage → inicio de atención por categoría (C1–C5). |
-| `/cursor/stores/self/uploads/sistema_camas_simulado.md` | Contrato de la API ficticia de asignación de box (latencia, fallos, clave de idempotencia). |
-| `/cursor/stores/self/uploads/ejemplos_aceptacion.json` | Oráculos: cola CA1/CA2 a las 11:05; al corte 12:00 cola, duplicados, rechazos y alertas de saturación del día. |
-| `/cursor/stores/self/uploads/LEEME.txt` | Descripción del kit y notas de uso («esperando en C3» = categoría vigente tras escalamiento). |
+| `data/eventos.jsonl` | 311 eventos (12 h); tipos: llegada, triage (categoría 1–5), inicio_atencion (box), alta, hospitalizacion; hay `event_id` repetidos y tres fuera de orden a propósito. |
+| `data/tiempos_objetivo.json` | Minutos máximos triage → inicio de atención por categoría (C1–C5). |
+| `data/sistema_camas_simulado.md` | Contrato de la API ficticia de asignación de box (latencia, fallos, clave de idempotencia). |
+| `data/ejemplos_aceptacion.json` | Oráculos: cola CA1/CA2 a las 11:05; al corte 12:00 cola, duplicados, rechazos y alertas de saturación del día. |
+| `data/LEEME.txt` | Descripción del kit y notas de uso («esperando en C3» = categoría vigente tras escalamiento). |

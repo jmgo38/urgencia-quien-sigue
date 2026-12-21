@@ -25,6 +25,7 @@ func main() {
 
 	store := memoria.NewStore()
 	metrics := observabilidad.NewMetrics()
+	logger := observabilidad.NewLogger()
 	beds := camas.NewCliente(camasURL)
 	beds.Metrics = metrics
 
@@ -35,6 +36,7 @@ func main() {
 		Alerts:  store,
 		Audit:   store,
 		Metrics: metrics,
+		Log:     logger,
 	}
 
 	srv := httpapi.New(motor)

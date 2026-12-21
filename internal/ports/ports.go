@@ -11,6 +11,11 @@ import (
 type EventStore interface {
 	Seen(ctx context.Context, eventID string) (bool, error)
 	MarkSeen(ctx context.Context, eventID string) error
+	// ClaimEvent marca el event_id como visto de forma atómica.
+	// claimed=true si este llamador debe procesarlo; false si ya estaba visto.
+	ClaimEvent(ctx context.Context, eventID string) (claimed bool, err error)
+	// UnclaimEvent revierte un claim si el procesamiento falló con error.
+	UnclaimEvent(ctx context.Context, eventID string) error
 	GetPaciente(ctx context.Context, pacienteID string) (*domain.Paciente, error)
 	SavePaciente(ctx context.Context, p *domain.Paciente) error
 	ListEnCola(ctx context.Context) ([]domain.Paciente, error)
@@ -45,7 +50,7 @@ type Alerts interface {
 	List(ctx context.Context) ([]domain.Alerta, error)
 }
 
-// Metrics contadores mínimos (OTel stubs).
+// Metrics contadores mínimos in-process (expuestos vía Prometheus text).
 type Metrics interface {
 	AddReintentosAsignacion(n int64)
 	IncTiempoExcedido()

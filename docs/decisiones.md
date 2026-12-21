@@ -60,15 +60,12 @@ Contrato operativo (R5/R6, CA5):
 
 ## 5. Observabilidad
 
-- **Logs:** estructurados **JSON** (event_id, paciente_id, resultado: aceptado / duplicado / rechazado, motivo).
-- **OpenTelemetry**
-  - **Traces:** spans en *procesar evento* y *asignar box* (incluye reintentos).
-  - **Métricas (emisión en el servicio):** el servicio **emite** vía OTel, como “suma si…”, al menos:
-    - reintentos de asignación de box;
-    - tiempos excedidos (y escalamientos asociados).
-  - (Opcional) latencia de asignación.
-- **Export / visualización:** **Prometheus** como backend de métricas + **Grafana** para paneles gráficos (alternativa open source a Datadog/Kibana para métricas). **El servicio emite; Grafana solo visualiza** (no genera las métricas).
-- Exportador OTel configurable (p. ej. hacia Prometheus); en local puede ir a stdout/noop sin romper tests.
+- **Logs:** estructurados **JSON** (event_id, paciente_id, resultado: aceptado / duplicado / rechazado, motivo) vía `observabilidad.Logger` cableado en el motor al procesar eventos.
+- **Métricas in-process (Prometheus text):** contadores en memoria expuestos en `GET /metrics` (formato exposition Prometheus), como mínimo:
+  - reintentos de asignación de box;
+  - tiempos excedidos (y escalamientos asociados).
+- **Export / visualización:** Prometheus scrapea `GET /metrics` + Grafana para paneles. El servicio emite; Grafana solo visualiza.
+- Sin SDK OpenTelemetry en v1: los contadores son in-process; un exportador OTel queda como extensión futura, no como dependencia actual.
 
 ---
 
@@ -85,7 +82,7 @@ Contrato operativo (R5/R6, CA5):
 
 GitHub Actions, como mínimo:
 
-1. `go test ./...`
+1. `go test -race ./...`
 2. Lint (`golangci-lint` o `staticcheck` + `go vet`)
 3. `govulncheck` (o equivalente de vulnerabilidades en deps)
 
@@ -107,7 +104,7 @@ Sin desplegar; el workflow valida calidad en cada push/PR.
 | Extra | Enfoque |
 | --- | --- |
 | Registro de cambios de estado | Append-only por paciente (de → a, evento, timestamp, motivo). |
-| Métricas | Emisión OTel en el servicio: reintentos de asignación de box + tiempos excedidos; scrape/export a Prometheus; paneles en Grafana (solo visualización). |
+| Métricas | Contadores in-process + `GET /metrics` Prometheus text: reintentos de asignación de box + tiempos excedidos; scrape Prometheus; paneles Grafana (solo visualización). |
 | Eventos desordenados | Suite de tablas más allá del kit; rechazos informados sin mutar estado. |
 
 ---
@@ -128,7 +125,7 @@ internal/
     memoria/        # repositorio en memoria
     camas/          # cliente HTTP del conector
     reloj/          # reloj real / fake
-  observabilidad/   # logs JSON, OTel
+  observabilidad/   # logs JSON, métricas Prometheus in-process
 testdata/           # oráculos / fixtures del kit (o symlink a data/)
 docs/               # problema, reglas, modelo, decisiones
 .github/workflows/  # CI

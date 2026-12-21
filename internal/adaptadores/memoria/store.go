@@ -38,6 +38,23 @@ func (s *Store) MarkSeen(_ context.Context, eventID string) error {
 	return nil
 }
 
+func (s *Store) ClaimEvent(_ context.Context, eventID string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.seen[eventID]; ok {
+		return false, nil
+	}
+	s.seen[eventID] = struct{}{}
+	return true, nil
+}
+
+func (s *Store) UnclaimEvent(_ context.Context, eventID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.seen, eventID)
+	return nil
+}
+
 func (s *Store) GetPaciente(_ context.Context, pacienteID string) (*domain.Paciente, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

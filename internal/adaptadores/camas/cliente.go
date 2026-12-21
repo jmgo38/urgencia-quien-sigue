@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/rand"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/jmgo38/urgencia-quien-sigue/internal/ports"
@@ -27,10 +28,10 @@ type Cliente struct {
 	BaseURL    string
 	HTTPClient *http.Client
 	Metrics    ports.Metrics
-	// Contadores locales (además de Metrics).
-	RetriesTotal int
-	RetriesOK    int
-	RetriesFail  int
+	// Contadores locales (además de Metrics); seguros para uso concurrente.
+	RetriesTotal atomic.Int64
+	RetriesOK    atomic.Int64
+	RetriesFail  atomic.Int64
 }
 
 func NewCliente(baseURL string) *Cliente {
@@ -56,30 +57,35 @@ type asignarResp struct {
 func (c *Cliente) Asignar(ctx context.Context, pacienteID, claveIdempotencia string) (ports.AsignacionBox, error) {
 	var lastErr error
 	intentos := 1 + MaxReintentos
+	retriedThisCall := false
 
 	for i := 0; i < intentos; i++ {
 		if i > 0 {
-			c.RetriesTotal++
+			retriedThisCall = true
+			c.RetriesTotal.Add(1)
 			if c.Metrics != nil {
 				c.Metrics.AddReintentosAsignacion(1)
 			}
 			if err := sleepBackoff(ctx, i); err != nil {
+				if retriedThisCall {
+					c.RetriesFail.Add(1)
+				}
 				return ports.AsignacionBox{}, err
 			}
 		}
 
 		box, err := c.unIntento(ctx, pacienteID, claveIdempotencia)
 		if err == nil {
-			if i > 0 {
-				c.RetriesOK++
+			if retriedThisCall {
+				c.RetriesOK.Add(1)
 			}
 			return box, nil
 		}
 		lastErr = err
 	}
 
-	if c.RetriesTotal > 0 {
-		c.RetriesFail++
+	if retriedThisCall {
+		c.RetriesFail.Add(1)
 	}
 	return ports.AsignacionBox{}, fmt.Errorf("asignar box agotado tras reintentos: %w", lastErr)
 }
@@ -138,11 +144,13 @@ type Fake struct {
 	Err     error
 	Calls   int
 	LastKey string
+	Keys    []string
 }
 
 func (f *Fake) Asignar(_ context.Context, pacienteID, clave string) (ports.AsignacionBox, error) {
 	f.Calls++
 	f.LastKey = clave
+	f.Keys = append(f.Keys, clave)
 	if f.Err != nil {
 		return ports.AsignacionBox{}, f.Err
 	}

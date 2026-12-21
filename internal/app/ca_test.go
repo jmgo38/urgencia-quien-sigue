@@ -3,9 +3,12 @@ package app_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -268,11 +271,30 @@ func TestCA4_colaCorte1200(t *testing.T) {
 }
 
 func TestCA5_falloBoxPendiente(t *testing.T) {
+	// Cliente HTTP real contra httptest que siempre responde 503 (R5/R6).
+	var calls atomic.Int32
+	var mu sync.Mutex
+	var claves []string
+	srvHTTP := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Clave string `json:"clave"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		mu.Lock()
+		claves = append(claves, req.Clave)
+		mu.Unlock()
+		calls.Add(1)
+		http.Error(w, `{"error":"servicio temporalmente no disponible"}`, http.StatusServiceUnavailable)
+	}))
+	defer srvHTTP.Close()
+
+	cliente := camas.NewCliente(srvHTTP.URL)
+	cliente.HTTPClient.Timeout = 200 * time.Millisecond
+
 	store := memoria.NewStore()
-	fake := &camas.Fake{Err: errors.New("timeout")}
 	m := &app.Motor{
 		Store:  store,
-		Beds:   fake,
+		Beds:   cliente,
 		Clock:  &reloj.Fake{T: time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)},
 		Alerts: store,
 		Audit:  store,
@@ -313,9 +335,19 @@ func TestCA5_falloBoxPendiente(t *testing.T) {
 	if !ok {
 		t.Fatal("falta alerta fallo_asignacion_box")
 	}
-	// Misma clave en reintentos del fake path (IntentarAsignarBox usa idem-PAC-X)
-	if fake.LastKey != "idem-PAC-X" || fake.Calls < 1 {
-		t.Fatalf("idempotency key/calls: key=%s calls=%d", fake.LastKey, fake.Calls)
+	wantCalls := 1 + camas.MaxReintentos
+	if int(calls.Load()) != wantCalls {
+		t.Fatalf("http calls=%d want %d", calls.Load(), wantCalls)
+	}
+	if cliente.RetriesFail.Load() != 1 || cliente.RetriesTotal.Load() != int64(camas.MaxReintentos) {
+		t.Fatalf("retries total=%d fail=%d", cliente.RetriesTotal.Load(), cliente.RetriesFail.Load())
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, k := range claves {
+		if k != "idem-PAC-X" {
+			t.Fatalf("clave=%s want idem-PAC-X", k)
+		}
 	}
 }
 

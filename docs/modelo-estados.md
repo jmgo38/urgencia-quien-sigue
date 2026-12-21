@@ -4,7 +4,7 @@ Base para el README futuro. Describe estados y transiciones plausibles derivados
 
 ## Estados del paciente
 
-Derivados de los tipos de evento en `/cursor/stores/self/uploads/eventos.jsonl` (`llegada`, `triage`, `inicio_atencion`, `alta`, `hospitalizacion`) y de la regla de box (R6):
+Derivados de los tipos de evento en `data/eventos.jsonl` (`llegada`, `triage`, `inicio_atencion`, `alta`, `hospitalizacion`) y de la regla de box (R6):
 
 | Estado | Cómo se alcanza | Notas |
 | --- | --- | --- |

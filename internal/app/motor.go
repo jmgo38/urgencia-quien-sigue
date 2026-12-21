@@ -3,9 +3,11 @@ package app
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jmgo38/urgencia-quien-sigue/internal/domain"
+	"github.com/jmgo38/urgencia-quien-sigue/internal/observabilidad"
 	"github.com/jmgo38/urgencia-quien-sigue/internal/ports"
 )
 
@@ -17,7 +19,9 @@ type Motor struct {
 	Alerts  ports.Alerts
 	Audit   ports.AuditLog
 	Metrics ports.Metrics
+	Log     *observabilidad.Logger
 
+	satMu sync.Mutex
 	// lastSaturacion para R7: máx. 1 alerta por hora.
 	lastSaturacion time.Time
 }
@@ -25,34 +29,38 @@ type Motor struct {
 // ProcesarEvento aplica un evento con idempotencia y rechazo fuera de orden (R1).
 func (m *Motor) ProcesarEvento(ctx context.Context, ev domain.Evento) (domain.ResultadoEvento, error) {
 	if ev.EventID == "" {
-		return domain.ResultadoEvento{Resultado: domain.ResultadoRechazado, Motivo: "event_id vacío"}, nil
+		res := domain.ResultadoEvento{Resultado: domain.ResultadoRechazado, Motivo: "event_id vacío"}
+		m.logEvento(ev, res)
+		return res, nil
 	}
 	if _, ok := domain.TiposValidos()[ev.Tipo]; !ok {
-		return domain.ResultadoEvento{
+		res := domain.ResultadoEvento{
 			EventID:   ev.EventID,
 			Resultado: domain.ResultadoRechazado,
 			Motivo:    fmt.Sprintf("tipo inválido: %s", ev.Tipo),
-		}, nil
+		}
+		m.logEvento(ev, res)
+		return res, nil
 	}
 
-	seen, err := m.Store.Seen(ctx, ev.EventID)
+	// Claim atómico evita doble procesamiento concurrente del mismo event_id.
+	claimed, err := m.Store.ClaimEvent(ctx, ev.EventID)
 	if err != nil {
 		return domain.ResultadoEvento{}, err
 	}
-	if seen {
-		return domain.ResultadoEvento{
+	if !claimed {
+		res := domain.ResultadoEvento{
 			EventID:   ev.EventID,
 			Resultado: domain.ResultadoDuplicado,
 			Motivo:    "event_id ya procesado",
-		}, nil
+		}
+		m.logEvento(ev, res)
+		return res, nil
 	}
 
 	res, err := m.aplicar(ctx, ev)
 	if err != nil {
-		return domain.ResultadoEvento{}, err
-	}
-
-	if err := m.Store.MarkSeen(ctx, ev.EventID); err != nil {
+		_ = m.Store.UnclaimEvent(ctx, ev.EventID)
 		return domain.ResultadoEvento{}, err
 	}
 
@@ -67,6 +75,8 @@ func (m *Motor) ProcesarEvento(ctx context.Context, ev domain.Evento) (domain.Re
 	if err := m.chequearSaturacion(ctx, at); err != nil {
 		return domain.ResultadoEvento{}, err
 	}
+
+	m.logEvento(ev, res)
 
 	return res, nil
 }
@@ -357,6 +367,8 @@ func (m *Motor) chequearSaturacion(ctx context.Context, now time.Time) error {
 	if n < 5 {
 		return nil
 	}
+	m.satMu.Lock()
+	defer m.satMu.Unlock()
 	if !m.lastSaturacion.IsZero() && now.Sub(m.lastSaturacion) < time.Hour {
 		return nil
 	}
@@ -369,6 +381,19 @@ func (m *Motor) chequearSaturacion(ctx context.Context, now time.Time) error {
 		})
 	}
 	return nil
+}
+
+func (m *Motor) logEvento(ev domain.Evento, res domain.ResultadoEvento) {
+	if m.Log == nil {
+		return
+	}
+	m.Log.Event(observabilidad.EventLog{
+		EventID:    res.EventID,
+		PacienteID: ev.PacienteID,
+		Resultado:  string(res.Resultado),
+		Motivo:     res.Motivo,
+		Msg:        "procesar_evento",
+	})
 }
 
 func (m *Motor) now() time.Time {

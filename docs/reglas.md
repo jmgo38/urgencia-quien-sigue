@@ -5,13 +5,13 @@ Documento operativo. Los oráculos numéricos viven en el kit; aquí se describe
 ## R1 — Eventos válidos, idempotencia y orden
 
 - Solo se aceptan tipos válidos del kit: `llegada`, `triage` (con categoría 1–5), `inicio_atencion` (con box), `alta`, `hospitalizacion`.
-- **Idempotencia por `event_id`**: si llega un `event_id` ya procesado, se ignora (no se reaplica). En el oráculo del corte 12:00 hay `duplicados_ignorados: 5` (`/cursor/stores/self/uploads/ejemplos_aceptacion.json`).
+- **Idempotencia por `event_id`**: si llega un `event_id` ya procesado, se ignora (no se reaplica). En el oráculo del corte 12:00 hay `duplicados_ignorados: 5` (`data/ejemplos_aceptacion.json`).
 - **Fuera de orden**: si un evento no es aplicable al estado actual del paciente (p. ej. alta sin triage previo, o secuencia imposible), se **rechaza** y se **informa** (lista de rechazos). Oráculo: `rechazados` = `EV-9001`, `EV-9003`, `EV-9004`, `EV-0111` al procesar hasta `2026-12-16T12:00`.
-- El stream de `/cursor/stores/self/uploads/eventos.jsonl` **no** viene ordenado por llegada al sistema: el motor debe ser tolerante.
+- El stream de `data/eventos.jsonl` **no** viene ordenado por llegada al sistema: el motor debe ser tolerante.
 
 ## R2 — Tiempos objetivo (triage → inicio de atención)
 
-Unidad: minutos desde el triage hasta el inicio de atención. Fuente: `/cursor/stores/self/uploads/tiempos_objetivo.json`.
+Unidad: minutos desde el triage hasta el inicio de atención. Fuente: `data/tiempos_objetivo.json`.
 
 | Categoría | Objetivo (min) |
 | --- | ---: |
@@ -26,7 +26,7 @@ Unidad: minutos desde el triage hasta el inicio de atención. Fuente: `/cursor/s
 1. Menor categoría vigente primero (C1 antes que C2, …).
 2. A igualdad de categoría: mayor tiempo de espera primero.
 
-La cola esperada de CA1/CA2 (corte 11:05, solo PAC-101…PAC-104) y la del día completo (corte 12:00) están en `/cursor/stores/self/uploads/ejemplos_aceptacion.json`.
+La cola esperada de CA1/CA2 (corte 11:05, solo PAC-101…PAC-104) y la del día completo (corte 12:00) están en `data/ejemplos_aceptacion.json`.
 
 ## R4 — Escalamiento por tiempo excedido (×2)
 
@@ -39,7 +39,7 @@ La cola esperada de CA1/CA2 (corte 11:05, solo PAC-101…PAC-104) y la del día 
 
 ## R5 — Conector de camas
 
-Contrato y comportamiento del simulador: `/cursor/stores/self/uploads/sistema_camas_simulado.md`.
+Contrato y comportamiento del simulador: `data/sistema_camas_simulado.md`.
 
 - El conector espera como máximo **3 s**, reintenta como máximo **2** veces y usa una **clave de idempotencia** por paciente (misma clave en cada reintento → mismo box, sin doble asignación).
 - El sistema simulado: latencia **0–6 s**, falla HTTP 503 **1 de cada 5**; `POST /asignar` con `paciente_id` + `clave`; `GET /estado` para verificar asignaciones.
@@ -57,7 +57,7 @@ Si no hay respuesta útil tras timeout/reintentos:
 
 - Si hay **≥ 5** personas con categoría vigente **C3** esperando → alerta de saturación.
 - Como máximo **1 alerta por hora**.
-- Marcas de tiempo esperadas a lo largo del día: campo `alertas_saturacion_a_lo_largo_del_dia` en `/cursor/stores/self/uploads/ejemplos_aceptacion.json`.
+- Marcas de tiempo esperadas a lo largo del día: campo `alertas_saturacion_a_lo_largo_del_dia` en `data/ejemplos_aceptacion.json`.
 
 ---
 
@@ -74,6 +74,6 @@ Si no hay respuesta útil tras timeout/reintentos:
 
 ### Nota sobre oráculos y tiempos
 
-- Oráculos de cola, duplicados, rechazos y saturación: `/cursor/stores/self/uploads/ejemplos_aceptacion.json`.
-- Tiempos objetivo por categoría: `/cursor/stores/self/uploads/tiempos_objetivo.json`.
-- Contrato del simulador de camas: `/cursor/stores/self/uploads/sistema_camas_simulado.md`.
+- Oráculos de cola, duplicados, rechazos y saturación: `data/ejemplos_aceptacion.json`.
+- Tiempos objetivo por categoría: `data/tiempos_objetivo.json`.
+- Contrato del simulador de camas: `data/sistema_camas_simulado.md`.
